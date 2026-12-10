@@ -159,6 +159,20 @@ class CloudRequestForwarderTest < ActiveSupport::TestCase
     assert_equal params.merge(:branch_id => 74), @forwarder.prepare_forward_params(req, 74)
   end
 
+  test 'should omit a missing branch id from forwarded params' do
+    params = { :page => 5 }
+    req = ActionDispatch::Request.new(
+      'REQUEST_URI' => '/redhat_access/r/insights/platform/ingress/v1/upload',
+      'REQUEST_METHOD' => 'POST',
+      'HTTP_USER_AGENT' => 'insights-client',
+      'rack.input' => ::Puma::NullIO.new,
+      'action_dispatch.request.query_parameters' => params
+    )
+    req.stubs(:path).returns('/redhat_access/r/insights/platform/ingress/v1/upload')
+
+    assert_equal params, @forwarder.prepare_forward_params(req, nil)
+  end
+
   test 'should NOT add branch id into forwarded params for compliance urls' do
     user_agent = { :foo => :bar }
     params = { :page => 5, :per_page => 42 }

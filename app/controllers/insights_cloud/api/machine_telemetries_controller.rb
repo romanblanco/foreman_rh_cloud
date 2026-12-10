@@ -117,7 +117,18 @@ module InsightsCloud::Api
 
     def ensure_branch_id
       @branch_id = cp_owner_id(@organization)
-      return render_message "Branch ID not found for organization #{@organization.title}", :status => 400 unless @branch_id
+      return if @branch_id
+      return if local_iop_client_request?
+
+      render_message "Branch ID not found for organization #{@organization.title}", :status => 400
+    end
+
+    def local_iop_client_request?
+      return false unless action_name == 'forward_request' && ForemanRhCloud.with_iop_smart_proxy?
+
+      params[:path].to_s.match?(
+        %r{\Aplatform/(?:ingress/v1/upload(?:/|\z)|compliance/v2(?:/|\z)|inventory/v1/host_exists/?\z)}
+      )
     end
 
     def update_host_insights_status

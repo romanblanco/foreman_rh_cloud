@@ -42,6 +42,33 @@ module InsightsCloud::Api
         assert_equal @body, @response.body
       end
 
+      test "should forward local IoP compliance, ingress and host lookup without a cloud branch id" do
+        ForemanRhCloud.stubs(:with_iop_smart_proxy?).returns(true)
+        @controller.stubs(:cp_owner_id).returns(nil)
+        net_http_resp = Net::HTTPResponse.new(1.0, 200, "OK")
+        res = RestClient::Response.create(@body, net_http_resp, @http_req)
+        ::ForemanRhCloud::CloudRequestForwarder.any_instance.expects(:forward_request)
+          .times(3).with { |_request, _controller, branch_id, _host| branch_id.nil? }.returns(res)
+
+        get :forward_request, params: { "path" => "platform/ingress/v1/upload" }
+        assert_response :success
+        get :forward_request, params: { "path" => "platform/compliance/v2/policies" }
+        assert_response :success
+        get :forward_request, params: { "path" => "platform/inventory/v1/host_exists" }
+        assert_response :success
+      end
+
+      test "should reject a missing cloud branch id outside local IoP compliance" do
+        @controller.stubs(:cp_owner_id).returns(nil)
+        ForemanRhCloud.stubs(:with_iop_smart_proxy?).returns(false)
+        get :forward_request, params: { "path" => "platform/ingress/v1/upload" }
+        assert_response :bad_request
+
+        ForemanRhCloud.stubs(:with_iop_smart_proxy?).returns(true)
+        get :forward_request, params: { "path" => "platform/module-update-router/v1/channel" }
+        assert_response :bad_request
+      end
+
       test "should handle timeout from cloud" do
         ::ForemanRhCloud::CloudRequestForwarder.any_instance.
           stubs(:forward_request).

@@ -62,7 +62,7 @@ module ForemanRhCloud
       forward_params = original_request.query_parameters
       compliance_request = original_request.path.match?(/compliance\/v2(\/.*)?/)
       user_agent = original_request.user_agent.present? && !original_request.user_agent.include?('redhat_access_cfme')
-      if user_agent && !compliance_request
+      if user_agent && !compliance_request && branch_id.present?
         forward_params = forward_params.merge(:branch_id => branch_id)
       end
 
